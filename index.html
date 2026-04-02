@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Real-time Meeting Notes</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; padding: 20px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 800px; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-top: 0; }
+        .controls { margin-bottom: 20px; display: flex; gap: 10px; }
+        button { padding: 12px 24px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.3s; font-size: 14px; }
+        #startBtn { background-color: #27ae60; color: white; }
+        #startBtn:hover { background-color: #219150; }
+        #stopBtn { background-color: #e74c3c; color: white; }
+        #stopBtn:hover { background-color: #c0392b; }
+        #copyBtn { background-color: #3498db; color: white; margin-left: auto; }
+        #copyBtn:hover { background-color: #2980b9; }
+        button:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+        #status { font-size: 0.9em; color: #7f8c8d; margin-bottom: 15px; font-weight: 500; }
+        #transcript-box { 
+            width: 100%; height: 450px; border: 1px solid #ddd; padding: 20px; 
+            border-radius: 8px; overflow-y: auto; background-color: #fafafa;
+            line-height: 1.8; white-space: pre-wrap; font-size: 1.1em;
+            box-sizing: border-box;
+        }
+        .interim { color: #95a5a6; font-style: italic; }
+        .final { color: #2c3e50; }
+        .timestamp { font-size: 0.8em; color: #3498db; margin-right: 10px; font-weight: bold; }
+        .line-item { margin-bottom: 10px; border-bottom: 1px dashed #eee; padding-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🎙️ Live Transcription</h2>
+    <div id="status">Status: Ready to Record</div>
+    
+    <div class="controls">
+        <button id="startBtn">Start Recording</button>
+        <button id="stopBtn" disabled>Stop</button>
+        <button id="copyBtn">Copy Text</button>
+    </div>
+
+    <div id="transcript-box"></div>
+</div>
+
+<script>
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const transcriptBox = document.getElementById('transcript-box');
+    const statusText = document.getElementById('status');
+
+    window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!window.SpeechRecognition) {
+        alert("Your browser does not support Speech Recognition. Please use Chrome or Edge.");
+    } else {
+        const recognition = new SpeechRecognition();
+        recognition.interimResults = true;
+        recognition.lang = 'en-US';
+        recognition.continuous = true;
+
+        let finalTranscript = '';
+
+        recognition.onstart = () => {
+            statusText.innerText = "Status: Listening... (English)";
+            statusText.style.color = "#27ae60";
+        };
+
+        recognition.onresult = (event) => {
+            let interimTranscript = '';
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                const transcript = event.results[i][0].transcript;
+                if (event.results[i].isFinal) {
+                    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    finalTranscript += `<div class="line-item"><span class="timestamp">[${now}]</span><span class="final">${transcript}</span></div>`;
+                } else {
+                    interimTranscript += transcript;
+                }
+            }
+            transcriptBox.innerHTML = finalTranscript + '<div class="line-item"><span class="interim">' + interimTranscript + '</span></div>';
+            transcriptBox.scrollTop = transcriptBox.scrollHeight;
+        };
+
+        recognition.onerror = (event) => {
+            statusText.innerText = "Error: " + event.error;
+            statusText.style.color = "#e74c3c";
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+        };
+
+        recognition.onend = () => {
+            statusText.innerText = "Status: Disconnected";
+            statusText.style.color = "#7f8c8d";
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+        };
+
+        startBtn.onclick = () => {
+            recognition.start();
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+        };
+
+        stopBtn.onclick = () => {
+            recognition.stop();
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+        };
+
+        copyBtn.onclick = () => {
+            const text = transcriptBox.innerText;
+            navigator.clipboard.writeText(text).then(() => {
+                alert("Transcript copied to clipboard!");
+            });
+        };
+    }
+</script>
+
+</body>
+</html>
